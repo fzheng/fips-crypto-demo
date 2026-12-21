@@ -31,7 +31,7 @@ export default function ChatView({ peerId, onSendMessage, onSendFile }: Props) {
               <span className="text-emerald-600 dark:text-emerald-400">
                 <Tooltip
                   term="End-to-end encrypted"
-                  explanation="Messages and files are encrypted with XChaCha20-Poly1305 using a shared secret from ML-KEM-768, and signed with ML-DSA-65. The relay server cannot read them."
+                  explanation="Messages and files are encrypted with XChaCha20-Poly1305 using a shared secret from ML-KEM-768, and signed with ML-DSA-65. Use sample data. Peer identities are not independently verified."
                 />
               </span>
             ) : (

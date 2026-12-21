@@ -63,12 +63,13 @@ export default function MessageInput({ disabled, onSend, onSendFile }: Props) {
         onChange={(e) => setText(e.target.value)}
         disabled={disabled}
         placeholder={disabled ? 'Complete key exchange first...' : 'Type a message'}
-        className="flex-1 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-full px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500/50 disabled:opacity-40 transition-all"
+        className="flex-1 min-w-0 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-full px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500/50 disabled:opacity-40 transition-all"
       />
 
       {/* Send button */}
       <button
         type="submit"
+        aria-label="Send message"
         disabled={disabled || !text.trim()}
         className="w-10 h-10 flex items-center justify-center bg-gradient-to-r from-blue-500 to-emerald-500 hover:from-blue-600 hover:to-emerald-600 text-white rounded-full transition-all disabled:opacity-30 shrink-0 cursor-pointer hover:shadow-lg hover:shadow-blue-500/20"
       >

@@ -15,7 +15,12 @@ function applyTheme(theme: Theme) {
   }
 }
 
-const initial: Theme = (localStorage.getItem('pqc-theme') as Theme) || 'dark';
+let initial: Theme = 'dark';
+try {
+  if (localStorage.getItem('pqc-theme') === 'light') initial = 'light';
+} catch {
+  // Storage is optional in restricted browsing contexts.
+}
 applyTheme(initial);
 
 export const useThemeStore = create<ThemeState>()((set) => ({
@@ -23,7 +28,11 @@ export const useThemeStore = create<ThemeState>()((set) => ({
   toggle: () =>
     set((state) => {
       const next: Theme = state.theme === 'dark' ? 'light' : 'dark';
-      localStorage.setItem('pqc-theme', next);
+      try {
+        localStorage.setItem('pqc-theme', next);
+      } catch {
+        // Keep the selection for this tab when storage is blocked or full.
+      }
       applyTheme(next);
       return { theme: next };
     }),

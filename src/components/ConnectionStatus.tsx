@@ -23,8 +23,8 @@ export default function ConnectionStatus({ state, serverUrl }: Props) {
         <div className="flex items-center gap-2">
           <span className={`w-2 h-2 rounded-full ${color}`} />
           <span className="font-medium text-slate-700 dark:text-slate-200">{label}</span>
-          <span className="text-slate-300 dark:text-white/20">|</span>
-          <span className="font-mono text-slate-400 dark:text-slate-500">{serverUrl}</span>
+          <span className="hidden sm:inline text-slate-300 dark:text-white/20">|</span>
+          <span className="hidden sm:inline font-mono text-slate-400 dark:text-slate-500">{serverUrl}</span>
         </div>
         <ThemeToggle />
       </div>
