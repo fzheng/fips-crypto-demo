@@ -69,7 +69,7 @@ export default function HowItWorksView() {
           <div className="glass-card rounded-xl p-4 font-mono text-xs space-y-3 border border-slate-200 dark:border-white/10">
             <div>
               <div className="text-blue-600 dark:text-blue-400 mb-1 font-semibold">Step 1: Verify signature</div>
-              <div className="text-slate-600 dark:text-slate-400">Check the envelope against the public key announced by the relay. This demo trusts the relay to identify peers.</div>
+              <div className="text-slate-600 dark:text-slate-400">Check the envelope against the signing key announced during discovery. This demo does not independently verify peer identities.</div>
             </div>
             <div>
               <div className="text-blue-600 dark:text-blue-400 mb-1 font-semibold">Step 2: Decrypt</div>

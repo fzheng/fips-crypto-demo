@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, useEffect, useCallback } from 'react';
 import { useIdentityStore } from './store/identity-store';
 import { usePeerStore } from './store/peer-store';
-import { useSettingsStore, getServerUrl } from './store/settings-store';
+import { useSettingsStore, getServerUrl, tabsOnly } from './store/settings-store';
 import { useWebSocket } from './hooks/useWebSocket';
 import ConnectionStatus from './components/ConnectionStatus';
 import Layout from './components/Layout';
@@ -25,7 +25,8 @@ function LoginScreen() {
     if (!nickname.trim() || isGenerating) return;
     setError('');
     try {
-      await generate(nickname.trim());
+      // Give each tab its own identity even when both visitors use the same name.
+      await generate(tabsOnly ? nickname.trim() + ' · ' + crypto.randomUUID().slice(0, 8) : nickname.trim());
     } catch {
       setError('Could not generate keys. Use HTTPS or localhost and try again.');
     }
@@ -37,13 +38,16 @@ function LoginScreen() {
       <main className="demo-home">
         <h1>Post-quantum demos</h1>
         <div className="demo-choices">
-          <section className="demo-choice">
+          <section className="demo-choice" id="messenger">
             <DemoArt />
             <form onSubmit={handleSubmit} className="demo-body">
               <h2>PQC Messenger</h2>
-              <p>Exchange encrypted messages and files. Open a second tab to chat with yourself.</p>
+              <p>{tabsOnly
+                ? 'Exchange encrypted messages and sample files between two tabs in this browser.'
+                : 'Exchange encrypted messages and files. Open a second tab to chat with yourself.'}</p>
               <label className="sr-only" htmlFor="nickname">Display name</label>
-              <input id="nickname" type="text" value={nickname} autoComplete="off"
+              <input id="nickname" type="text" value={nickname} autoComplete="off" maxLength={32}
+                autoFocus={window.location.hash === '#messenger'}
                 onChange={e => setNickname(e.target.value)} placeholder="Enter your name" />
               <button className="demo-action" disabled={!nickname.trim() || isGenerating}>
                 {isGenerating ? 'Generating keys…' : 'Start chatting'}
@@ -85,7 +89,10 @@ function MainApp() {
 
   return (
     <div className="h-dvh flex flex-col bg-slate-50 dark:bg-[#0A0F1E]">
-      <ConnectionStatus state={connectionState} serverUrl={serverUrl} />
+      <ConnectionStatus state={connectionState} serverUrl={tabsOnly ? 'This browser only' : serverUrl} />
+      {tabsOnly && connectionState === 'disconnected' && (
+        <p role="alert" className="text-center p-3">Enable BroadcastChannel in your browser and reload to connect tabs.</p>
+      )}
       <Layout
         sidebar={
           <Sidebar onSelectPeer={handleSelectPeer} onInitiateKE={initiateKeyExchange} />

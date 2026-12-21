@@ -8,7 +8,7 @@ interface Props {
 
 const steps = [
   { label: 'Generate ML-KEM-768 keypair', detail: 'Public key: 1,184 B | Secret key: 2,400 B' },
-  { label: 'Send KEM public key to peer', detail: 'Transmitted via relay server (base64)' },
+  { label: 'Send KEM public key to peer', detail: 'Transmitted as base64' },
   { label: 'Peer encapsulates shared secret', detail: 'Ciphertext: 1,088 B | Shared secret: 32 B' },
   { label: 'Receive ciphertext from peer', detail: 'Decapsulate -> identical 32-byte shared secret' },
   { label: 'Session established', detail: 'XChaCha20-Poly1305 + ML-DSA-65 signatures' },

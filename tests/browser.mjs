@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, firefox, webkit } from 'playwright';
@@ -8,8 +8,66 @@ import { preview } from 'vite';
 const name = process.argv[2] ?? 'chromium';
 const engine = { chromium, firefox, webkit }[name];
 assert(engine, 'Choose chromium, firefox or webkit');
-const server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } });
-const url = 'http://127.0.0.1:' + server.httpServer.address().port;
+const pages = process.argv.includes('--pages');
+const base = pages ? '/fips-crypto-demo/' : '/';
+const deployed = pages && process.env.DEMO_URL;
+if (deployed) {
+  const target = new URL(deployed);
+  assert(target.protocol === 'https:' && target.pathname.endsWith('/') && !target.search && !target.hash,
+    'DEMO_URL must be a base HTTPS URL ending in /');
+}
+const server = deployed ? null : await preview({
+  base,
+  preview: { host: '127.0.0.1', port: 0, strictPort: true },
+});
+const url = deployed || 'http://127.0.0.1:' + server.httpServer.address().port + base;
+
+async function login(tab, nickname) {
+  await tab.getByLabel('Display name').fill(nickname);
+  await tab.getByRole('button', { name: 'Start chatting' }).click();
+  await tab.getByText('Connected', { exact: true }).waitFor();
+}
+
+async function checkMessenger(context) {
+  const alice = await context.newPage();
+  await alice.goto(url + '#messenger');
+  await alice.getByRole('heading', { name: 'PQC Messenger' }).waitFor();
+  await alice.reload();
+  await login(alice, 'Alice');
+
+  // The two tabs must share a browser profile for local peer discovery.
+  const [bob] = await Promise.all([
+    context.waitForEvent('page'),
+    alice.getByRole('link', { name: 'Open second tab' }).click(),
+  ]);
+  await login(bob, 'Bob');
+  await alice.getByRole('button', { name: /Bob/ }).click();
+  const draft = alice.getByPlaceholder('Type a message');
+  await draft.fill('Draft from Alice');
+  await bob.getByRole('button', { name: /Alice/ }).click();
+
+  await alice.getByRole('link', { name: 'Bitcoin Lab' }).click();
+  await alice.getByRole('heading', { name: 'Bitcoin Lab' }).waitFor();
+  await bob.getByPlaceholder('Type a message').fill('Hello from Bob');
+  await bob.getByRole('button', { name: 'Send message' }).click();
+  await alice.getByRole('link', { name: 'Back to chat' }).click();
+  await alice.getByText('Hello from Bob', { exact: true }).waitFor();
+  await alice.getByText('verified', { exact: true }).waitFor();
+  assert.equal(await draft.inputValue(), 'Draft from Alice');
+  await draft.press('Enter');
+  await bob.getByText('Draft from Alice', { exact: true }).waitFor();
+  await bob.getByText('verified', { exact: true }).waitFor();
+
+  const buffer = Buffer.from('Public demo attachment');
+  await alice.locator('input[type=file]').setInputFiles({ name: 'sample.txt', mimeType: 'text/plain', buffer });
+  await bob.getByText('verified', { exact: true }).nth(1).waitFor();
+  const [download] = await Promise.all([
+    bob.waitForEvent('download'),
+    bob.getByText('sample.txt', { exact: true }).click(),
+  ]);
+  assert.deepEqual(readFileSync(await download.path()), buffer);
+}
+
 let browser;
 let home;
 try {
@@ -22,19 +80,27 @@ try {
   browser = await engine.launch({
     env: home ? { ...process.env, HOME: home, CFFIXED_USER_HOME: home } : undefined,
   });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 850 } });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 850 } });
+  context.setDefaultTimeout(20000);
   const errors = [];
-  const requests = [];
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('websocket', socket => errors.push('Unexpected relay connection ' + socket.url()));
-  page.on('request', request => requests.push(request));
-  page.on('response', response => {
+  context.on('page', tab => {
+    tab.on('pageerror', error => errors.push(error.message));
+    tab.on('websocket', socket => errors.push('Unexpected relay connection ' + socket.url()));
+  });
+  context.on('request', request => {
+    const target = new URL(request.url());
+    if (request.method() !== 'GET' || target.origin !== new URL(url).origin ||
+        (target.protocol !== 'blob:' && !target.href.startsWith(url))) {
+      errors.push('Unexpected request ' + request.method() + ' ' + request.url());
+    }
+  });
+  context.on('response', response => {
     if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
   });
-  page.setDefaultTimeout(20000);
 
-  await page.goto(url);
-  await page.getByRole('link', { name: 'Open Bitcoin Lab' }).click();
+  const page = await context.newPage();
+  await page.goto(pages ? url + '#bitcoin' : url);
+  if (!pages) await page.getByRole('link', { name: 'Open Bitcoin Lab' }).click();
   const input = page.getByLabel('Public sample text');
   const sign = page.getByRole('button', { name: 'Sign & verify' });
   await input.fill('  ');
@@ -80,12 +146,12 @@ try {
   await page.getByRole('heading', { name: 'Bitcoin Lab' }).waitFor();
   await page.getByRole('link', { name: 'Back to demos' }).click();
   await page.getByRole('heading', { name: 'PQC Messenger' }).waitFor();
+  if (pages) await checkMessenger(context);
   assert.deepEqual(errors, []);
-  assert(requests.every(req => req.method() === 'GET' && new URL(req.url()).origin === url));
-  console.log(name + ' passed the production Bitcoin Lab checks without a relay or external requests.');
+  console.log(name, 'passed Bitcoin Lab' + (pages ? ' and PQC Messenger' : ''), 'at', url, 'without a relay or external requests.');
 } finally {
   await browser?.close();
   if (home) rmSync(home, { recursive: true, force: true });
-  server.httpServer.closeAllConnections();
-  await server.close();
+  server?.httpServer.closeAllConnections();
+  await server?.close();
 }

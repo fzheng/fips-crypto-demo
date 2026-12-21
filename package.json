@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:pages": "tsc -b && vite build --mode pages --base /fips-crypto-demo/",
     "preview": "vite preview",
     "server": "tsx server/server.ts",
     "test": "vitest run",
     "test:browser": "npm run build && node tests/browser.mjs",
+    "test:pages": "npm run build:pages && node tests/browser.mjs chromium --pages",
     "test:watch": "vitest"
   },
   "dependencies": {

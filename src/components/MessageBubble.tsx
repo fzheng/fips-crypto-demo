@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import type { CryptoDetail, FileAttachment } from '../store/message-store';
 
 interface Props {
@@ -22,19 +22,22 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function isImage(type: string): boolean {
-  return type.startsWith('image/');
-}
+const previewTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif']);
 
 export default function MessageBubble({ text, fromSelf, timestamp, signatureValid, crypto, file }: Props) {
   const [showDetail, setShowDetail] = useState(false);
   const time = new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-  const fileUrl = useMemo(() => {
-    if (!file?.data?.length) return null;
-    const blob = new Blob([new Uint8Array(file.data)], { type: file.type });
-    return URL.createObjectURL(blob);
-  }, [file]);
+  const preview = !!file?.data.length && previewTypes.has(file.type);
+  const [fileUrl, setFileUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file) return;
+    // Keep SVG and other active content download-only, including empty files.
+    const type = preview ? file.type : 'application/octet-stream';
+    const url = URL.createObjectURL(new Blob([new Uint8Array(file.data)], { type }));
+    setFileUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file, preview]);
 
   const handleDownload = () => {
     if (!fileUrl || !file) return;
@@ -54,18 +57,17 @@ export default function MessageBubble({ text, fromSelf, timestamp, signatureVali
         }`}
       >
         {/* Image preview */}
-        {file && isImage(file.type) && fileUrl && (
-          <img
-            src={fileUrl}
-            alt={file.name}
-            className="max-w-full max-h-64 object-contain cursor-pointer"
-            onClick={() => window.open(fileUrl, '_blank')}
-          />
+        {file && preview && fileUrl && (
+          <button type="button" onClick={handleDownload} aria-label={`Download ${file.name}`}>
+            <img src={fileUrl} alt={file.name} className="max-w-full max-h-64 object-contain cursor-pointer" />
+          </button>
         )}
 
         {/* Non-image file card */}
-        {file && !isImage(file.type) && (
+        {file && !preview && (
           <button
+            type="button"
+            disabled={!fileUrl}
             onClick={handleDownload}
             className="flex items-center gap-3 p-3 w-full text-left hover:opacity-80 transition-opacity cursor-pointer"
           >
@@ -84,7 +86,7 @@ export default function MessageBubble({ text, fromSelf, timestamp, signatureVali
         <div className="px-3 py-2">
           {/* Text */}
           {!file && <div className="text-[13px] leading-relaxed break-words">{text}</div>}
-          {file && isImage(file.type) && (
+          {file && preview && (
             <div className="text-[11px] text-slate-500 dark:text-slate-400">{file.name} · {formatFileSize(file.size)}</div>
           )}
 

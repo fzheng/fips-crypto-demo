@@ -1,11 +1,12 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { WsClient, type ConnectionState } from '../protocol/ws-client';
+import { TabClient } from '../protocol/tab-client';
 import type { ServerMessage } from '../protocol/messages';
 import { useIdentityStore } from '../store/identity-store';
 import { usePeerStore } from '../store/peer-store';
 import { useSessionStore } from '../store/session-store';
 import { useMessageStore } from '../store/message-store';
-import { getServerUrl } from '../store/settings-store';
+import { getServerUrl, tabsOnly } from '../store/settings-store';
 import { toBase64, fromBase64, fromBytes } from '../crypto/encoding';
 import { encapsulateSession, decapsulateSession } from '../crypto/kem';
 import { encrypt, encryptString, decrypt } from '../crypto/symmetric';
@@ -43,7 +44,9 @@ function getPinnedDsaKey(peerId: string, claimedKeyB64: string): Uint8Array | nu
   return fromBase64(claimedKeyB64);
 }
 
-async function onServerMessage(msg: ServerMessage, clientRef: React.RefObject<WsClient | null>) {
+type Client = WsClient | TabClient;
+
+async function onServerMessage(msg: ServerMessage, clientRef: React.RefObject<Client | null>) {
   const id = useIdentityStore.getState().identity;
 
   switch (msg.type) {
@@ -215,7 +218,7 @@ async function onServerMessage(msg: ServerMessage, clientRef: React.RefObject<Ws
 }
 
 export function useWebSocket() {
-  const clientRef = useRef<WsClient | null>(null);
+  const clientRef = useRef<Client | null>(null);
   const [connectionState, setConnectionState] = useState<ConnectionState>('disconnected');
 
   const identity = useIdentityStore((s) => s.identity);
@@ -231,25 +234,33 @@ export function useWebSocket() {
 
     let disposed = false;
 
-    const client = new WsClient(
-      serverUrl,
-      (msg) => { if (!disposed) onServerMessage(msg, clientRef); },
-      (state) => { if (!disposed) setConnectionState(state); },
-      () => {
-        if (!disposed) {
-          client.send({
-            type: 'register',
-            peerId: identity.nickname,
-            mlDsaPublicKey: toBase64(identity.dsa.publicKey),
-          });
-        }
-      },
-    );
+    const receive = (msg: ServerMessage) => {
+      if (!disposed) onServerMessage(msg, clientRef).catch(() => console.warn('Invalid peer message'));
+    };
+    const update = (state: ConnectionState) => { if (!disposed) setConnectionState(state); };
+    const register = () => {
+      if (!disposed) client.send({
+        type: 'register',
+        peerId: identity.nickname,
+        mlDsaPublicKey: toBase64(identity.dsa.publicKey),
+      });
+    };
+    const client: Client = tabsOnly
+      ? new TabClient(receive, update, register)
+      : new WsClient(serverUrl, receive, update, register);
     clientRef.current = client;
     client.connect();
 
+    const leave = () => client.disconnect();
+    const resume = (event: PageTransitionEvent) => { if (event.persisted) client.connect(); };
+    if (tabsOnly) {
+      window.addEventListener('pagehide', leave);
+      window.addEventListener('pageshow', resume);
+    }
     return () => {
       disposed = true;
+      window.removeEventListener('pagehide', leave);
+      window.removeEventListener('pageshow', resume);
       client.disconnect();
     };
   }, [identity, serverUrl]);

@@ -2,6 +2,13 @@
 
 Try [fips-crypto 2.2.0](https://www.npmjs.com/package/fips-crypto/v/2.2.0) in the browser. **Bitcoin Lab** lets you verify a signature and a script inclusion proof in one tab. **PQC Messenger** lets you exchange encrypted messages and files between two tabs and inspect the cryptographic operations.
 
+## Try it live
+
+- [**PQC Messenger**](https://fzheng.github.io/fips-crypto-demo/#messenger) — Enter a nickname, click **Open second tab** and choose another name. Select the peer in one tab, then select the connected peer in the other. Send sample text or a file and expand **crypto** to see verification details.
+- [**Bitcoin Lab**](https://fzheng.github.io/fips-crypto-demo/#bitcoin) — Click **Sign & verify**, then try **Merkle proofs** and **Flip one bit**. Use public sample data only.
+
+The hosted Messenger uses [BroadcastChannel](https://developer.mozilla.org/en-US/docs/Web/API/Broadcast_Channel_API) within one browser profile. Each tab generates its own keys and adds a short ID to its nickname. No chat server runs on GitHub Pages. To try separate devices, run the relay locally on a trusted network with HTTPS and WSS.
+
 ## Quick start
 
 Use Node.js 22.12 or later and a modern browser. Run on localhost or HTTPS so Web Crypto is available.
@@ -62,6 +69,7 @@ Open **Learn** to follow the steps. **Benchmark** compares ML-KEM and ML-DSA ope
 This is an educational demo without a production security audit. Use disposable data.
 
 - The relay forwards encrypted payloads and can see nicknames, public keys, timing, message sizes and file metadata. It limits WebSocket payloads to 8 MB.
+- On the public site, tabs in the same browser storage partition and origin can listen for discovery messages and encrypted payloads, including file metadata. The channel name is public. Other scripts on the same origin could impersonate peers.
 - The client checks the peer's signing key against the key announced by the relay. There is no independent identity verification, so a malicious relay could substitute keys during discovery.
 - Chat keys live in browser memory until reload. This protocol provides no forward secrecy, replay protection or guaranteed message ordering.
 
@@ -72,6 +80,8 @@ This is an educational demo without a production security audit. Use disposable 
 | `npm test` | Run Vitest checks for cryptographic operations, Bitcoin examples, sessions, stores, relay, integration flows and benchmark output. |
 | `npm run test:watch` | Rerun tests while editing. |
 | `npm run build` | Type-check and build the production app into `dist/`. |
+| `npm run build:pages` | Build the static, tabs-only app for `/fips-crypto-demo/`. |
+| `npm run test:pages` | Build the Pages site and test both direct links, two-tab delivery and file downloads in Chromium. |
 | `npm run preview` | Serve the production build locally. |
 | `make clean` | Remove build artifacts and the Vite cache. |
 
@@ -85,6 +95,16 @@ npm run test:browser
 The browser command builds the app and runs Playwright against a production preview. Vite targets ES2022 and emits ES module workers. Serve the generated JavaScript and WASM assets together. See the library's [browser and worker guide](https://github.com/fzheng/fips-crypto/blob/v2.2.0/docs/BROWSERS.md).
 
 Chat connects to `ws://localhost:3001` in local development. On HTTPS, it uses `wss://<page-host>:3001`. The included Node.js relay speaks plain WebSocket, so an HTTPS deployment needs a TLS proxy on port 3001 forwarding to the relay on a separate internal port.
+
+### GitHub Pages
+
+[CI and Pages](https://github.com/fzheng/fips-crypto-demo/actions/workflows/ci.yml) checks pull requests and pushes to `main`. It runs the unit suite, exercises the default build in Chromium and checks the Pages build in Chromium, Firefox and WebKit. Only a successful run on `main` can deploy the tested `dist/` artifact. The Pages build never connects to the WebSocket relay.
+
+To run the same checks on the live site with Chromium installed, use the following command.
+
+```sh
+DEMO_URL=https://fzheng.github.io/fips-crypto-demo/ node tests/browser.mjs chromium --pages
+```
 
 ### Project layout
 

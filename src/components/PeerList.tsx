@@ -23,7 +23,11 @@ export default function PeerList({ onSelectPeer, onInitiateKE }: Props) {
           </svg>
         </div>
         <div className="text-slate-500 dark:text-slate-400 text-sm mb-1">No peers online</div>
-        <div className="text-slate-400 dark:text-slate-600 text-xs">Open another browser tab to connect</div>
+        <div className="text-slate-600 dark:text-slate-400 text-xs">Choose another name in a second tab, then select a peer.</div>
+        <a href="#messenger" target="_blank" rel="noopener noreferrer"
+          className="inline-block text-sm text-blue-700 dark:text-blue-400 font-semibold underline mt-2">
+          Open second tab
+        </a>
       </div>
     );
   }
