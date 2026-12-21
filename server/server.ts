@@ -7,10 +7,11 @@ interface ConnectedClient {
 }
 
 const PORT = Number(process.env.PORT) || 3001;
+const HOST = process.env.RELAY_HOST || '0.0.0.0';
 const MAX_MESSAGE_BYTES = 8 * 1024 * 1024; // 8 MB — reject anything larger
 
 const wss = new WebSocketServer({
-  host: '0.0.0.0',
+  host: HOST,
   port: PORT,
   maxPayload: MAX_MESSAGE_BYTES,
 });
@@ -121,4 +122,4 @@ wss.on('connection', (ws) => {
   });
 });
 
-console.log(`PQC Demo relay server listening on ws://localhost:${PORT}`);
+wss.on('listening', () => console.log(`PQC Demo relay server listening on ws://${HOST}:${PORT}`));

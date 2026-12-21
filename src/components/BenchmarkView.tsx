@@ -21,7 +21,7 @@ export default function BenchmarkView() {
           >
             fips-crypto
           </a>{' '}
-          vs Pure JavaScript
+          with @noble/post-quantum (pure JavaScript). Each result averages 100 operations after five warmups.
         </p>
       </div>
 

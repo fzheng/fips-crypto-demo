@@ -5,7 +5,8 @@ export type ActiveTab = 'chat' | 'benchmark' | 'how-it-works';
 /** Derive WS URL from current page host — always up-to-date. */
 export function getServerUrl(): string {
   if (typeof window !== 'undefined' && window.location.hostname) {
-    return `ws://${window.location.hostname}:3001`;
+    const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+    return `${scheme}://${window.location.hostname}:3001`;
   }
   return 'ws://localhost:3001';
 }

@@ -1,7 +1,26 @@
-import { describe, it, expect } from 'vitest';
-import { runFullBenchmark } from '../../src/benchmark/runner';
+import { describe, it, expect, vi } from 'vitest';
+import { runFullBenchmark, runTask } from '../../src/benchmark/runner';
 
 describe('benchmark runner', () => {
+  it('excludes the delay between batches and measures the final partial batch', async () => {
+    const fn = vi.fn(async () => {});
+    // Ten operations in 10 ms, a 100 ms pause, then one operation in 1 ms.
+    const clock = vi.spyOn(performance, 'now')
+      .mockReturnValueOnce(0).mockReturnValueOnce(10)
+      .mockReturnValueOnce(110).mockReturnValueOnce(111);
+    try {
+      const result = await runTask(
+        { algorithm: 'example', operation: 'sign', fn }, 'fips-crypto',
+        { iterations: 11, warmupIterations: 2 },
+      );
+      expect(fn).toHaveBeenCalledTimes(13);
+      expect(result.totalMs).toBe(11);
+      expect(result.avgMs).toBe(1);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('produces results for both libraries', async () => {
     const results = await runFullBenchmark(
       () => {},

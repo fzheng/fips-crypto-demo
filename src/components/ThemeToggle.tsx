@@ -6,6 +6,8 @@ export default function ThemeToggle() {
 
   return (
     <button
+      type="button"
+      aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}
       onClick={toggle}
       className="flex items-center gap-2 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-[11px] transition-colors cursor-pointer"
       title={`Switch to ${isDark ? 'light' : 'dark'} mode`}

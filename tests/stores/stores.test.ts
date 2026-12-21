@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { usePeerStore } from '../../src/store/peer-store';
 import { useSessionStore } from '../../src/store/session-store';
 import { useMessageStore } from '../../src/store/message-store';
@@ -144,6 +144,15 @@ describe('settings store', () => {
     expect(activeTab).toBe('chat');
     // serverUrl is now a derived function, not store state
     expect(getServerUrl()).toBe('ws://localhost:3001');
+  });
+
+  it('connects to a secure WebSocket on the page host when served over HTTPS', () => {
+    vi.stubGlobal('window', { location: { protocol: 'https:', hostname: 'demo.example' } });
+    try {
+      expect(getServerUrl()).toBe('wss://demo.example:3001');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('switches active tab', () => {

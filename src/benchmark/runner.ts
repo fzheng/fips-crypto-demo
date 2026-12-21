@@ -8,7 +8,7 @@ const DEFAULT_CONFIG: BenchmarkConfig = {
   warmupIterations: 5,
 };
 
-async function runTask(
+export async function runTask(
   task: BenchmarkTask,
   library: 'fips-crypto' | 'pure-js',
   config: BenchmarkConfig,
@@ -17,14 +17,16 @@ async function runTask(
     await task.fn();
   }
 
-  const start = performance.now();
-  for (let i = 0; i < config.iterations; i++) {
-    await task.fn();
-    if (i % 10 === 9) {
-      await new Promise((r) => setTimeout(r, 0));
-    }
+  // Yield between batches so the UI can repaint without timing the scheduler.
+  let totalMs = 0;
+  const batchSize = 10;
+  for (let i = 0; i < config.iterations; i += batchSize) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, 0));
+    const count = Math.min(batchSize, config.iterations - i);
+    const start = performance.now();
+    for (let n = 0; n < count; n++) await task.fn();
+    totalMs += performance.now() - start;
   }
-  const totalMs = performance.now() - start;
   const avgMs = totalMs / config.iterations;
   const opsPerSec = 1000 / avgMs;
 

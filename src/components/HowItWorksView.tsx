@@ -29,9 +29,9 @@ export default function HowItWorksView() {
           </p>
           <div className="glass-card rounded-xl p-4 font-mono text-xs space-y-2 border border-slate-200 dark:border-white/10">
             <FlowStep from="You" to="Peer" label="Send ML-KEM public key (1,184 bytes)" />
-            <FlowStep from="Peer" to="" label="Generate random 32-byte shared secret" />
-            <FlowStep from="Peer" to="" label="Encapsulate with your public key -> ciphertext (1,088 bytes)" />
-            <FlowStep from="Peer" to="You" label="Send ciphertext back" />
+            <FlowStep from="Peer" to="" label="Encapsulate with your public key and fresh randomness" />
+            <FlowStep from="Peer" to="" label="Keep the 32-byte shared secret locally" />
+            <FlowStep from="Peer" to="You" label="Return the 1,088-byte ciphertext and ML-DSA public key" />
             <FlowStep from="You" to="" label="Decapsulate -> same 32-byte shared secret" />
             <div className="text-emerald-600 dark:text-emerald-400 pt-1 flex items-center gap-1">
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -53,11 +53,11 @@ export default function HowItWorksView() {
               <div className="text-slate-400 dark:text-slate-600 text-[10px] mt-0.5">24-byte random nonce + encrypted data + 16-byte auth tag</div>
             </div>
             <div>
-              <div className="text-blue-600 dark:text-blue-400 mb-1 font-semibold">Step 2: Sign</div>
+              <div className="text-blue-600 dark:text-blue-400 mb-1 font-semibold">Step 2: Sign the envelope</div>
               <div className="text-slate-600 dark:text-slate-400">
-                ciphertext -&gt; <span className="text-slate-800 dark:text-slate-300">ML-DSA-65</span>(secret key) -&gt; 3,309-byte signature
+                ciphertext + metadata -&gt; <span className="text-slate-800 dark:text-slate-300">ML-DSA-65</span>(secret key) -&gt; 3,309-byte signature
               </div>
-              <div className="text-slate-400 dark:text-slate-600 text-[10px] mt-0.5">Proves authorship — unforgeable even by quantum computers</div>
+              <div className="text-slate-500 dark:text-slate-400 text-xs mt-1">The signature binds the ciphertext, time, message type and file details to the signing key.</div>
             </div>
           </div>
           <p className="text-slate-400 dark:text-slate-500 text-xs">
@@ -69,7 +69,7 @@ export default function HowItWorksView() {
           <div className="glass-card rounded-xl p-4 font-mono text-xs space-y-3 border border-slate-200 dark:border-white/10">
             <div>
               <div className="text-blue-600 dark:text-blue-400 mb-1 font-semibold">Step 1: Verify signature</div>
-              <div className="text-slate-600 dark:text-slate-400">(signature, ciphertext, sender's public key) -&gt; <span className="text-emerald-600 dark:text-emerald-400">authentic</span></div>
+              <div className="text-slate-600 dark:text-slate-400">Check the envelope against the public key announced by the relay. This demo trusts the relay to identify peers.</div>
             </div>
             <div>
               <div className="text-blue-600 dark:text-blue-400 mb-1 font-semibold">Step 2: Decrypt</div>
@@ -78,10 +78,10 @@ export default function HowItWorksView() {
           </div>
         </Section>
 
-        <Section number="5" title="Why Post-Quantum?" subtitle="Future-proofing against quantum threats">
+        <Section number="5" title="Why Post-Quantum?" subtitle="Preparing for future threats">
           <p>
-            Classical algorithms (RSA, ECDH) can be broken by quantum computers.
-            ML-KEM and ML-DSA are based on lattice problems that remain hard for both classical and quantum machines.
+            ML-KEM and ML-DSA are designed to resist attacks from both classical and quantum computers.
+            This demo uses the standard algorithms without claiming FIPS validation.
           </p>
           <div className="glass-card rounded-xl p-4 text-xs space-y-2 border border-slate-200 dark:border-white/10">
             {[
@@ -89,7 +89,7 @@ export default function HowItWorksView() {
               ['Key Exchange', 'ML-KEM-768 (FIPS 203)'],
               ['Signatures', 'ML-DSA-65 (FIPS 204)'],
               ['Encryption', 'XChaCha20-Poly1305'],
-              ['Security Category', '3 (AES-192 equivalent)'],
+              ['NIST security category', '3'],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between">
                 <span className="text-slate-500 dark:text-slate-400">{k}</span>
@@ -97,6 +97,11 @@ export default function HowItWorksView() {
               </div>
             ))}
           </div>
+        </Section>
+        <Section number="6" title="Bitcoin research" subtitle="Two draft proposals">
+          <p>The <a href="#bitcoin" className="underline text-amber-700 dark:text-amber-400">Bitcoin Lab</a> uses
+            disposable keys to try SHRINCS signatures and example scripts to check Merkle proofs.
+            These experiments are separate from chat.</p>
         </Section>
       </div>
     </div>

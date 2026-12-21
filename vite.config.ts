@@ -1,15 +1,11 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import wasm from 'vite-plugin-wasm';
-import topLevelAwait from 'vite-plugin-top-level-await';
 import path from 'path';
 
 export default defineConfig({
-  plugins: [
-    react(),
-    wasm(),
-    topLevelAwait(),
-  ],
+  plugins: [react()],
+  // The 2.2.0 loader resolves its WASM URL relative to the module.
+  worker: { format: 'es' },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -23,6 +19,6 @@ export default defineConfig({
     exclude: ['fips-crypto'],
   },
   build: {
-    target: 'esnext',
+    target: 'es2022',
   },
 });
