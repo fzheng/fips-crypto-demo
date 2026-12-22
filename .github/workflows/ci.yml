@@ -6,6 +6,14 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      integrity:
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -15,10 +23,24 @@ jobs:
     name: Test demo and Pages build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      tree: ${{ steps.candidate.outputs.tree }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Prepare the verified release for testing
+        id: candidate
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+          INTEGRITY: ${{ inputs.integrity }}
+        run: |
+          node scripts/update-fips-crypto.mjs apply "$VERSION" "$INTEGRITY"
+          git add -- package.json package-lock.json README.md DEVELOPMENT.md
+          echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -39,12 +61,48 @@ jobs:
         with:
           path: dist
 
-  deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+  commit:
+    name: Commit the tested dependency update
     needs: check
+    if: >-
+      inputs.version != '' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.push.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # No npm install, downloaded patches or package code in this job.
+      - name: Reproduce the tested tree and fast-forward main
+        id: push
+        env:
+          VERSION: ${{ inputs.version }}
+          INTEGRITY: ${{ inputs.integrity }}
+          TESTED_TREE: ${{ needs.check.outputs.tree }}
+        run: |
+          node scripts/update-fips-crypto.mjs apply "$VERSION" "$INTEGRITY"
+          git add -- package.json package-lock.json README.md DEVELOPMENT.md
+          test "$(git write-tree)" = "$TESTED_TREE"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Update demos to fips-crypto $VERSION"
+          git push origin HEAD:refs/heads/main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  # A GITHUB_TOKEN push does not start another run. Use the artifact tested above.
+  deploy:
+    needs: [check, commit]
+    if: >-
+      !cancelled() && needs.check.result == 'success' &&
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      (needs.commit.result == 'success' || (inputs.version == '' && needs.commit.result == 'skipped'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      contents: read
       pages: write
       id-token: write
     concurrency:
@@ -54,6 +112,19 @@ jobs:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
     steps:
+      - name: Skip a superseded build
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED: ${{ needs.commit.outputs.sha || github.sha }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$latest" == "$EXPECTED" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "main has moved since this build. Skipping deployment."
+          fi
       - name: Deploy GitHub Pages
+        if: steps.head.outputs.current == 'true'
         id: publish
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

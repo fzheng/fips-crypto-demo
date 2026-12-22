@@ -1,0 +1,49 @@
+name: Update fips-crypto
+run-name: Check npm for a new fips-crypto release
+
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lookup:
+    name: Check npm latest and verify the release
+    if: github.repository == 'fzheng/fips-crypto-demo' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      attestations: read
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      integrity: ${{ steps.release.outputs.integrity }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify new releases, or also the current pin on manual runs
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then args+=(--verify-current); fi
+          node scripts/update-fips-crypto.mjs check "${args[@]}"
+
+  update:
+    name: Test and publish fips-crypto ${{ needs.lookup.outputs.version }}
+    needs: lookup
+    if: needs.lookup.outputs.version != ''
+    uses: ./.github/workflows/ci.yml
+    # The called workflow limits these permissions to the jobs that need them.
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    with:
+      version: ${{ needs.lookup.outputs.version }}
+      integrity: ${{ needs.lookup.outputs.integrity }}
