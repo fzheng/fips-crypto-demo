@@ -100,6 +100,16 @@ To run the same checks on the live site with Chromium installed, use the followi
 DEMO_URL=https://fzheng.github.io/fips-crypto-demo/ node tests/browser.mjs chromium --pages
 ```
 
+### Automatic library updates
+
+[Update fips-crypto](https://github.com/fzheng/fips-crypto-demo/actions/workflows/update.yml) checks npm’s `latest` tag at 17 and 47 minutes past each hour. It skips prereleases, downgrades and unchanged versions. Select **Run workflow** on `main` to check immediately. A manual run also verifies the current archive when the demo is up to date, without rebuilding or deploying it.
+
+1. The updater checks the npm archive’s SHA-512 digest and verifies its GitHub attestation against the library’s publishing workflow and exact release tag. Changes to runtime dependencies, CLI entries, Node.js requirements or licensing need manual review.
+2. CI tests the new exact pin, lockfile and versioned documentation links using the same checks as a pull request. The test job has read-only access.
+3. After all checks pass, a separate job recreates the four files, compares the Git tree to the tested one and pushes to `main` without forcing. The same run deploys the tested Pages artifact if the commit is still current. Only the built-in GitHub token is needed.
+
+If verification or tests fail, the next check retries while the pin is unchanged. If deployment fails after the commit, run **CI and Pages** on `main` to retest and redeploy. [GitHub schedules](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) can run late and are disabled after 60 days without repository activity in a public repository. Re-enable the update workflow in Actions if that happens.
+
 ## Project layout
 
 - `src/crypto/` contains the chat primitives and Bitcoin examples.
