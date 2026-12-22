@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "demo": "vite --mode pages --host 127.0.0.1",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:pages": "tsc -b && vite build --mode pages --base /fips-crypto-demo/",
@@ -17,7 +18,7 @@
   "dependencies": {
     "@noble/ciphers": "^2.1.1",
     "@noble/post-quantum": "^0.5.4",
-    "fips-crypto": "2.2.0",
+    "fips-crypto": "2.2.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "ws": "^8.20.0",

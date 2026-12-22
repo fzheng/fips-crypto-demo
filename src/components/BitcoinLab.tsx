@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { dependencies } from '../../package.json';
 import type { Request, Reply } from '../crypto/bitcoin.worker';
 import DemoHeader from './DemoHeader';
 
-const guide = 'https://github.com/fzheng/fips-crypto/blob/v2.2.0/docs/BITCOIN.md';
+const guide = `https://github.com/fzheng/fips-crypto/blob/v${dependencies['fips-crypto']}/docs/BITCOIN.md`;
 
 function useExperiment(initial: Request | null) {
   const [request, setRequest] = useState(initial);

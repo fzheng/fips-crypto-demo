@@ -5,6 +5,10 @@ import { join } from 'node:path';
 import { chromium, firefox, webkit } from 'playwright';
 import { preview } from 'vite';
 
+const { dependencies } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const version = dependencies['fips-crypto'];
+const guide = `https://github.com/fzheng/fips-crypto/blob/v${version}/docs/BITCOIN.md`;
+
 const name = process.argv[2] ?? 'chromium';
 const engine = { chromium, firefox, webkit }[name];
 assert(engine, 'Choose chromium, firefox or webkit');
@@ -32,6 +36,8 @@ async function checkMessenger(context) {
   const alice = await context.newPage();
   await alice.goto(url + '#messenger');
   await alice.getByRole('heading', { name: 'PQC Messenger' }).waitFor();
+  const release = alice.getByRole('link', { name: `v${version}`, exact: true });
+  assert.equal(await release.getAttribute('href'), `https://www.npmjs.com/package/fips-crypto/v/${version}`);
   await alice.reload();
   await login(alice, 'Alice');
 
@@ -101,6 +107,10 @@ try {
   const page = await context.newPage();
   await page.goto(pages ? url + '#bitcoin' : url);
   if (!pages) await page.getByRole('link', { name: 'Open Bitcoin Lab' }).click();
+  const release = page.getByRole('link', { name: `fips-crypto v${version}`, exact: true });
+  assert.equal(await release.getAttribute('href'), `https://www.npmjs.com/package/fips-crypto/v/${version}`);
+  const docs = page.getByRole('link', { name: /View API and draft limits/ });
+  assert.equal(await docs.getAttribute('href'), guide + '#shrincs-api');
   const input = page.getByLabel('Public sample text');
   const sign = page.getByRole('button', { name: 'Sign & verify' });
   await input.fill('  ');
@@ -128,6 +138,7 @@ try {
 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole('button', { name: /Merkle proofs/ }).click();
+  assert.equal(await docs.getAttribute('href'), guide + '#p2mr-api');
   const status = page.locator('.proof-status');
   await status.getByText('✓ Verified').waitFor();
   for (const script of ['A', 'B']) {

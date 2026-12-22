@@ -4,7 +4,7 @@ import path from 'path';
 
 export default defineConfig({
   plugins: [react()],
-  // The 2.2.0 loader resolves its WASM URL relative to the module.
+  // The fips-crypto loader resolves its WASM URL relative to the module.
   worker: { format: 'es' },
   resolve: {
     alias: {
